@@ -1,29 +1,40 @@
-# Pokémon Gold and Silver [![Build Status][ci-badge]][ci]
+# ChessBrain
 
-This is a disassembly of Pokémon Gold and Pokémon Silver.
+**ChessBrain** é um analisador de partidas de xadrez feito no Brasil, com interface em português e foco em clareza. A aplicação é estática e funciona sem backend.
 
-It builds the following ROMs:
+## O que já funciona
 
-- Pokemon - Gold Version (UE) [C][!].gbc `sha1: d8b8a3600a465308c9953dfa04f0081c05bdcb94`
-- Pokemon - Silver Version (UE) [C][!].gbc `sha1: 49b163f7e57702bc939d642a18f591de55d92dae`
-- mons2_gld_ps3_debug.bin `sha1: 53783c57378122805c5b4859d19e1a224f02a1ed`
-- mons2_slv_ps3_debug.bin `sha1: 4c2fafebdbc7551f4cd3f348bdd17e420b93b6e7`
-- DMGAAUP0.J56.patch `sha1: b8253b915ade89c784c71adfdb11cf60bc1f7b59`
-- DMGAAXP0.J57.patch `sha1: a38c0dec807e8a9e3626a0ec0fdf96bfb795ef3a`
+- Importar PGN colando o texto, escolhendo um arquivo ou arrastando-o para a página.
+- Abrir uma partida de demonstração (a Partida da Ópera, de Paul Morphy).
+- Navegar pelo tabuleiro, girar a posição e copiar o FEN.
+- Consultar a lista de lances e saltar diretamente para qualquer movimento.
+- Analisar a posição selecionada com Stockfish.
+- Revisar a partida lance a lance e marcar melhor lance, excelente, bom, imprecisão, erro e erro grave.
+- Consultar um resumo dos momentos críticos.
 
-To set up the repository, see [INSTALL.md](INSTALL.md).
+## Como executar
 
+1. Baixe ou clone este projeto.
+2. Abra um terminal nesta pasta e execute: python -m http.server 8000
+3. Acesse http://localhost:8000 no navegador.
+4. Abra a demonstração ou importe um arquivo .pgn.
 
-## See also
+Não há etapa de compilação, instalação de dependências ou backend. É necessário ter conexão com a internet para carregar chess.js e os arquivos do motor Stockfish na primeira utilização.
 
-- [**Symbols**][symbols]
-- [**Tools**][tools]
+## Tecnologias
 
-You can find us on [Discord (pret, #pokecrystal)](https://discord.gg/d5dubZ3).
+- HTML, CSS e JavaScript moderno, sem framework.
+- chess.js 1.4.0 para regras, notação e leitura de PGN.
+- Stockfish.js 19.0.2 — build Lite single-threaded em WebAssembly, executado em um Web Worker.
 
-For other pret projects, see [pret.github.io](https://pret.github.io/).
+## Licenças e identidade
 
-[symbols]: https://github.com/pret/pokegold/tree/symbols
-[tools]: https://github.com/pret/gb-asm-tools
-[ci]: https://github.com/pret/pokegold/actions
-[ci-badge]: https://github.com/pret/pokegold/actions/workflows/main.yml/badge.svg
+ChessBrain é um projeto independente e não é afiliado ao Chess.com. A interface e os ícones são próprios; a experiência usa padrões conhecidos de análise de xadrez sem copiar logotipos ou recursos gráficos proprietários.
+
+Stockfish.js é distribuído sob GNU GPL v3.0. Consulte o repositório oficial em https://github.com/nmrugg/stockfish.js e o pacote https://www.npmjs.com/package/stockfish para os avisos completos de licença e os arquivos correspondentes. chess.js é distribuído sob BSD 2-Clause.
+
+## Observações da análise
+
+Os marcadores são uma classificação simplificada baseada na perda estimada de avaliação entre a posição antes e depois do lance. O índice de precisão é apenas indicativo e não reproduz a fórmula oficial do Chess.com. A profundidade do motor afeta os resultados.
+
+Os PGNs não são enviados a um servidor do ChessBrain: leitura e análise acontecem no navegador. O carregamento das bibliotecas e do motor depende dos respectivos CDNs.
