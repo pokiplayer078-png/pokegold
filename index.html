@@ -66,13 +66,13 @@ const SAMPLE_PGN = '[Event "Partida de demonstração"]\n[Site "Paris"]\n[Date "
 const $ = function(id){return document.getElementById(id);};
 const PIECES={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 const CLASS_INFO={best:{icon:'✓',label:'Melhor lance'},excellent:{icon:'◆',label:'Excelente'},good:{icon:'●',label:'Bom'},inaccuracy:{icon:'?!',label:'Imprecisão'},mistake:{icon:'?',label:'Erro'},blunder:{icon:'??',label:'Erro grave'}};
-let moves=[],positions=[],headers={},currentIndex=0,flipped=false,onlyMistakes=false,review=new Map(),worker=null,engineReadyPromise=null,engineReadyResolve=null,activeEngineResolve=null,activeEngineInfo=null,latestPositionEval=null;
+let moves=[],positions=[],headers={},currentIndex=0,flipped=false,onlyMistakes=false,review=new Map(),worker=null,engineReadyPromise=null,engineReadyResolve=null,engineReadyReject=null,activeEngineResolve=null,activeEngineInfo=null,latestPositionEval=null;
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(function(){el.classList.remove('show');},2600);}
 function setEngineStatus(message,ready){$('engineStatusText').textContent=message;$('engineStatus').classList.toggle('ready',!!ready);}
 function setProgress(value,message){$('progressBar').style.width=Math.max(0,Math.min(100,value))+'%';$('progressText').textContent=message;}
 function cleanResult(value){if(value==='1-0')return '1–0';if(value==='0-1')return '0–1';if(value==='1/2-1/2')return '½–½';return '*';}
 function rebuildPositions(pgn){
- const loaded=new Chess();loaded.loadPgn(pgn);headers=loaded.header();moves=loaded.history({verbose:true});
+ const loaded=new Chess();loaded.loadPgn(pgn);headers=loaded.getHeaders();moves=loaded.history({verbose:true});
  const startingFen=headers.FEN||new Chess().fen();const replay=new Chess(startingFen);positions=[{fen:startingFen,move:null}];
  moves.forEach(function(move){const beforeFen=replay.fen();const applied=replay.move({from:move.from,to:move.to,promotion:move.promotion});positions.push({fen:replay.fen(),beforeFen:beforeFen,afterFen:replay.fen(),move:applied,side:move.color,san:move.san,ply:positions.length});});
  currentIndex=moves.length;review.clear();latestPositionEval=null;$('evalValue').textContent='—';$('evalTrend').textContent='Aguardando';$('bestMove').textContent='—';$('bestLine').textContent='Analise uma posição para ver a sugestão do motor e a principal variante.';$('engineDepth').textContent='Stockfish · Lite';$('progressBar').style.width='0%';$('progressText').textContent='O motor é carregado sob demanda na primeira análise.';setEngineStatus('Aguardando análise',false);
@@ -121,15 +121,15 @@ function createEngine(){
  worker.onmessage=function(event){
   const line=String(event.data||'');
   if(line==='uciok'){worker.postMessage('isready');return;}
-  if(line==='readyok'){if(engineReadyResolve)engineReadyResolve();return;}
+  if(line==='readyok'){if(engineReadyResolve){const resolve=engineReadyResolve;engineReadyResolve=null;engineReadyReject=null;resolve();}return;}
   if(line.startsWith('info ')){
    const depthMatch=line.match(/\bdepth (\d+)/),cpMatch=line.match(/\bscore cp (-?\d+)/),mateMatch=line.match(/\bscore mate (-?\d+)/),pvMatch=line.match(/\bpv (.+)$/);
    activeEngineInfo=activeEngineInfo||{};if(depthMatch)activeEngineInfo.depth=Number(depthMatch[1]);if(cpMatch)activeEngineInfo.score=Number(cpMatch[1]);if(mateMatch)activeEngineInfo.score=Number(mateMatch[1])>0?10000:-10000;if(pvMatch)activeEngineInfo.pv=pvMatch[1].trim().split(/\s+/).slice(0,8);return;
   }
   if(line.startsWith('bestmove ')){const match=line.match(/^bestmove\s+(\S+)/),result={bestmove:match?match[1]:'',score:activeEngineInfo&&Number.isFinite(activeEngineInfo.score)?activeEngineInfo.score:0,depth:activeEngineInfo&&activeEngineInfo.depth?activeEngineInfo.depth:0,pv:activeEngineInfo&&activeEngineInfo.pv?activeEngineInfo.pv:[]};if(activeEngineResolve){const resolve=activeEngineResolve;activeEngineResolve=null;resolve(result);}}
  };
- worker.onerror=function(){setEngineStatus('Falha ao carregar',false);toast('Não foi possível iniciar o Stockfish. Verifique sua conexão e tente novamente.');if(activeEngineResolve){activeEngineResolve(null);activeEngineResolve=null;}};
- engineReadyPromise=new Promise(function(resolve){engineReadyResolve=resolve;});setEngineStatus('Carregando Stockfish…',false);worker.postMessage('uci');
+ worker.onerror=function(){setEngineStatus('Falha ao carregar',false);toast('Não foi possível iniciar o Stockfish. Verifique sua conexão e tente novamente.');if(engineReadyReject){const reject=engineReadyReject;engineReadyReject=null;reject(new Error('Stockfish indisponível'));}if(activeEngineResolve){activeEngineResolve(null);activeEngineResolve=null;}worker=null;engineReadyPromise=null;}
+ engineReadyPromise=new Promise(function(resolve,reject){engineReadyResolve=resolve;engineReadyReject=reject;});setEngineStatus('Carregando Stockfish…',false);worker.postMessage('uci');
 }
 async function ensureEngine(){createEngine();await engineReadyPromise;setEngineStatus('Stockfish pronto',true);}
 async function evaluateFen(fen,depth){await ensureEngine();return new Promise(function(resolve){activeEngineInfo={};activeEngineResolve=resolve;worker.postMessage('position fen '+fen);worker.postMessage('go depth '+depth);});}
